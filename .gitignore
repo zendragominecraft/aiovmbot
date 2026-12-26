@@ -1,0 +1,13 @@
+.env
+vps.db
+*.db
+*.db-*
+logs/
+db_backups/
+known_hosts
+.secret_key
+node_key
+node_key.pub
+__pycache__/
+*.pyc
+venv/

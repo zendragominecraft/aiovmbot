@@ -1,0 +1,7 @@
+discord.py>=2.5.0
+python-dotenv
+requests
+paramiko
+flask
+argon2-cffi
+aiohttp
