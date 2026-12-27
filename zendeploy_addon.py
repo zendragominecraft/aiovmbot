@@ -465,14 +465,16 @@ def attach(bot: commands.Bot):
         if ram < 1 or cpu < 1 or disk < 5:
             return await ctx.send("❌ Invalid specs. Example: `zendeploy 4 2 20 @user` (RAM CPU Disk)")
     # Host capability check
-    host_lxc = os.getenv("HOST_LXC", "yes").lower() in ("yes", "true", "1")
-    host_kvm = os.getenv("HOST_KVM", "yes").lower() in ("yes", "true", "1")
-    if not host_lxc and not host_kvm:
-        return await ctx.send(
-            "❌ **This host cannot run LXC or KVM.**\n"
-            "Deployment is not possible here (OpenVZ / unprivileged container / no nested virt).\n"
-            "You can still use the bot for WebSSH and other commands."
-        )
+
+        # Host capability check
+        host_lxc = os.getenv("HOST_LXC", "yes").lower() in ("yes", "true", "1")
+        host_kvm = os.getenv("HOST_KVM", "yes").lower() in ("yes", "true", "1")
+        if not host_lxc and not host_kvm:
+            return await ctx.send(
+                "❌ **This host cannot run LXC or KVM.**\n"
+                "Deployment is not possible here (OpenVZ / unprivileged container / no nested virt).\n"
+                "You can still use the bot for WebSSH and other commands."
+            )
 
         # memory guardrail disabled by admin
 
