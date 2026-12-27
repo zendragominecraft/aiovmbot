@@ -15162,11 +15162,6 @@ def main() -> int:
         antimine_addon.attach(bot)
     except Exception as _am_err:
         print('antimine_addon error:', _am_err)
-    try:
-        import zenmanage_ext
-        zenmanage_ext.attach(bot)
-    except Exception as _zme_err:
-        print('zenmanage_ext error:', _zme_err)
 
     try:
             print(_ZEN_BANNER)
