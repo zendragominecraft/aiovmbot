@@ -227,6 +227,8 @@ class ExtToolsView(discord.ui.View):
         self.add_item(self._mk("Upgrade", discord.ButtonStyle.secondary, self.cb_upgrade, 1))
         self.add_item(self._mk("Delete VPS", discord.ButtonStyle.danger, self.cb_delete, 1))
         self.add_item(self._mk("Back", discord.ButtonStyle.secondary, self.cb_back, 1))
+        self.add_item(self._mk("Refresh", discord.ButtonStyle.secondary, self.cb_refresh, 3))
+        self.add_item(self._mk("Close", discord.ButtonStyle.danger, self.cb_close, 3))
         vms = get_user_vps(owner_id) or []
         opts = [discord.SelectOption(label=v['container_name'], value=v['container_name'],
                 default=(v['container_name']==vm_name)) for v in vms[:25]]
@@ -358,6 +360,14 @@ class ExtToolsView(discord.ui.View):
         c.execute("DELETE FROM vps WHERE container_name=?", (name,))
         c.commit(); c.close()
         await inter.followup.send("🗑️ VPS deleted.", ephemeral=True)
+    async def cb_refresh(self, inter):
+        await inter.response.defer()
+        await inter.edit_original_response(embed=build_tools_embed(self.vm_name), view=ExtToolsView(self.vm_name, self.owner_id))
+
+    async def cb_close(self, inter):
+        await inter.response.defer()
+        await inter.delete_original_response()
+
     async def cb_back(self, inter):
         await inter.response.defer()
         await inter.edit_original_response(embed=build_tools_embed(self.vm_name), view=ExtToolsView(self.vm_name, self.owner_id))
@@ -536,6 +546,13 @@ def attach(bot):
 
     def new_build(self):
         orig_build(self)
+        # Free row 4 by removing original Refresh/Close buttons
+        for _ch in list(self.children):
+            if getattr(_ch, "row", None) == 4 or getattr(_ch, "label", "") in ("Refresh", "Close"):
+                try:
+                    self.remove_item(_ch)
+                except Exception:
+                    pass
         vm_name, owner_id = extract_vm_and_owner(self)
         if not vm_name:
             return
