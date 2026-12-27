@@ -15170,7 +15170,7 @@ def main() -> int:
 
     try:
             print(_ZEN_BANNER)
-bot.run(DISCORD_TOKEN, log_handler=None, reconnect=True)
+            bot.run(DISCORD_TOKEN, log_handler=None, reconnect=True)
     except discord.LoginFailure:
         logger.error("Discord rejected the token. Check DISCORD_TOKEN in your .env file.")
         return 1
