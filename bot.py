@@ -125,6 +125,18 @@ load_dotenv(dotenv_path=BASE_DIR / ".env", override=False)
 load_dotenv(override=False)
 
 
+
+_ZEN_BANNER = """
+███████╗███████╗███╗   ██╗
+╚══███╔╝██╔════╝████╗  ██║
+  ███╔╝ █████╗  ██╔██╗ ██║
+ ███╔╝  ██╔══╝  ██║╚██╗██║
+███████╗███████╗██║ ╚████║
+╚══════╝╚══════╝╚═╝  ╚═══╝
+           MADE BY ZEN
+"""
+
+
 def _env(key: str, default: Any = None) -> Optional[str]:
     val = os.getenv(key)
     if val is None:
@@ -186,8 +198,8 @@ HOST_MOTD: str = str(_env("HOST_MOTD", ""))
 HOST_MOTD_ALLOW_REMOTE: bool = _env_bool("HOST_MOTD_ALLOW_REMOTE", False)
 BOT_VERSION: str = str(_env("BOT_VERSION", "10.0-ULTRA-ANIMATED"))
 BOT_DEVELOPER: str = str(_env("BOT_DEVELOPER", "Hopingboyz"))
-BOT_THUMBNAIL_URL: str = str(_env("BOT_THUMBNAIL_URL", ""))
-BOT_ICON_URL: str = str(_env("BOT_ICON_URL", ""))
+BOT_THUMBNAIL_URL: str = str(_env("BOT_THUMBNAIL_URL", "https://files.catbox.moe/0caplf.gif"))
+BOT_ICON_URL: str = str(_env("BOT_ICON_URL", "https://files.catbox.moe/0caplf.gif"))
 WATERMARK: str = "Made by Zen"
 # Banner for the live commands: a direct https:// URL or a local file path. Leave empty to use
 # live_status.png / .jpg / .webp / .gif placed next to this file (or in ./assets).
@@ -15157,7 +15169,8 @@ def main() -> int:
         print('zenmanage_ext error:', _zme_err)
 
     try:
-        bot.run(DISCORD_TOKEN, log_handler=None, reconnect=True)
+            print(_ZEN_BANNER)
+bot.run(DISCORD_TOKEN, log_handler=None, reconnect=True)
     except discord.LoginFailure:
         logger.error("Discord rejected the token. Check DISCORD_TOKEN in your .env file.")
         return 1
