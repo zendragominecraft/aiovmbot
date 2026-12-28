@@ -292,7 +292,28 @@ class ZenPanelView(discord.ui.View):
 
     async def cb_delete(self, i):
         await i.response.defer(ephemeral=True)
-        await i.followup.send("Use `zenvps-delete <name>` or admin panel to delete.", ephemeral=True)
+        name = self.vm_name
+        # KVM
+        if await is_kvm(name):
+            await run_cmd(f"virsh destroy {shlex.quote(name)} 2>/dev/null || true", 30)
+            rc, out = await run_cmd(
+                f"virsh undefine {shlex.quote(name)} --remove-all-storage --snapshots-metadata --nvram 2>/dev/null "
+                f"|| virsh undefine {shlex.quote(name)} --remove-all-storage 2>/dev/null "
+                f"|| virsh undefine {shlex.quote(name)} 2>/dev/null || true", 60
+            )
+            await run_cmd(f"rm -f /var/lib/libvirt/images/{name}.qcow2; rm -rf /tmp/zen-kvm-{name}", 20)
+            svc = 'kvm-ssh-' + re.sub(r'[^a-zA-Z0-9_.-]', '_', name)
+            await run_cmd(f"systemctl disable --now {svc} 2>/dev/null || true; rm -f /etc/systemd/system/{svc}.service; systemctl daemon-reload", 30)
+        # LXC
+        elif await is_lxc(name):
+            await run_cmd(f"lxc stop {shlex.quote(name)} --force 2>/dev/null || true", 60)
+            await run_cmd(f"lxc delete {shlex.quote(name)} --force 2>/dev/null || true", 60)
+        # DB cleanup
+        c = db()
+        c.execute("DELETE FROM port_forwards WHERE vps_container=?", (name,))
+        c.execute("DELETE FROM vps WHERE container_name=?", (name,))
+        c.commit(); c.close()
+        await i.followup.send(f"🗑️ Deleted `{name}` (KVM/LXC + DB)", ephemeral=True)
 
     async def cb_refresh(self, i):
         await i.response.defer()
