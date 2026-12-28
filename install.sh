@@ -174,7 +174,7 @@ fi
 
 echo "==> Downloading bot files..."
 cd "$INSTALL_DIR"
-for f in bot.py zendeploy_addon.py zenmanage_ext.py invite_addon.py antimine_addon.py webssh.html .env.example; do
+for f in bot.py zendeploy_addon.py zenpanel_addon.py invite_addon.py antimine_addon.py webssh.html .env.example; do
   curl -fsSL "$REPO_RAW/$f" -o "$INSTALL_DIR/$f"
 done
 
@@ -191,6 +191,37 @@ sed -i "s|^WEBSSH_URL_FORMAT=.*|WEBSSH_URL_FORMAT=$WEBSSH_URL|" "$INSTALL_DIR/.e
   echo "HOST_KVM=$KVM_OK"
 } >> "$INSTALL_DIR/.env"
 chmod 600 "$INSTALL_DIR/.env"
+
+
+echo "==> Installing CPU guard (auto-stop VMs/containers >25% host CPU)..."
+curl -fsSL "$REPO_RAW/vm-cpu-guard.sh" -o /usr/local/sbin/vm-cpu-guard.sh || true
+chmod +x /usr/local/sbin/vm-cpu-guard.sh || true
+
+cat > /etc/systemd/system/vm-cpu-guard.service <<'GUARD_UNIT'
+[Unit]
+Description=Auto-stop VMs/containers using too much CPU
+After=network.target libvirtd.service lxd.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/vm-cpu-guard.sh 25 300
+GUARD_UNIT
+
+cat > /etc/systemd/system/vm-cpu-guard.timer <<'GUARD_TIMER'
+[Unit]
+Description=Run vm-cpu-guard every 2 minutes
+
+[Timer]
+OnBootSec=3min
+OnUnitActiveSec=2min
+Unit=vm-cpu-guard.service
+
+[Install]
+WantedBy=timers.target
+GUARD_TIMER
+
+systemctl daemon-reload
+systemctl enable --now vm-cpu-guard.timer || true
 
 echo "==> Creating systemd service..."
 cat > /etc/systemd/system/${SERVICE_NAME}.service <<UNIT
