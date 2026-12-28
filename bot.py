@@ -15153,6 +15153,11 @@ def main() -> int:
         print('zendeploy addon error:', _ze_err)
 
     try:
+        import zenpanel_addon
+        zenpanel_addon.attach(bot)
+    except Exception as _zp_err:
+        print('zenpanel_addon error:', _zp_err)
+    try:
         import invite_addon
         invite_addon.attach(bot)
     except Exception as _inv_err:
