@@ -308,7 +308,7 @@ class ZenPanelView(discord.ui.View):
         await i.edit_original_response(embed=build_embed(chosen), view=ZenPanelView(chosen, self.owner_id))
 
 def attach(bot):
-    @bot.command(name="zenpanel", aliases=["panel", "vpspanel"])
+    @bot.command(name="zenpanel", aliases=["vpspanel", "zpanel"])
     async def zenpanel_cmd(ctx, *, name: str = None):
         """Open ZenPanel for a VPS you own."""
         vms = get_user_vps(ctx.author.id)
