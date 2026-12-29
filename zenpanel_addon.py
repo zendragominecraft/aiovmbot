@@ -277,10 +277,33 @@ def attach(bot):
                     f"nohup sshx -q >/tmp/sshx.log 2>&1 & sleep 2; "
                     f"grep -oE \"https://sshx.io/s/[A-Za-z0-9#]+[^ ]*\" /tmp/sshx.log | head -1'", 60)
                 if 'https://' in out: link = out.strip().splitlines()[0]
+            elif await is_kvm(vm_name):
+                # KVM: connect over SSH through the socat port forward, run sshx inside guest
+                port = await ensure_ssh_forward(vm_name, owner_id)
+                v = get_vps(vm_name) or {}
+                pw = _decrypt_pw(v.get('root_password',''))
+                if port and pw:
+                    try:
+                        import paramiko
+                        def _do_ssh():
+                            c = paramiko.SSHClient()
+                            c.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+                            c.connect('127.0.0.1', port=int(port), username='root', password=pw,
+                                      timeout=15, look_for_keys=False, allow_agent=False)
+                            cmd = ("command -v sshx >/dev/null 2>&1 || (curl -sSf https://sshx.io/get | sh >/dev/null 2>&1); "
+                                   "pkill -x sshx || true; nohup sshx -q >/tmp/sshx.log 2>&1 & sleep 3; "
+                                   "grep -oE 'https://sshx.io/s/[^ ]+' /tmp/sshx.log | head -1")
+                            _, stdout, _ = c.exec_command(cmd, timeout=60)
+                            txt = stdout.read().decode(errors='ignore').strip()
+                            c.close(); return txt
+                        txt = await asyncio.to_thread(_do_ssh)
+                        if 'https://' in txt: link = txt.splitlines()[0].strip()
+                    except Exception as e:
+                        print("[zenpanel sshx kvm err]", e)
             if link:
                 e = discord.Embed(title=f"🔗 SSHX — {vm_name}", description=f"[Click to open SSHX]({link})", color=0x9B59B6)
             else:
-                e = discord.Embed(title=f"🔗 SSHX — {vm_name}", description="Try SSH button first, then SSHX.", color=0x9B59B6)
+                e = discord.Embed(title=f"🔗 SSHX — {vm_name}", description="SSHX link could not be generated. Click **SSH** first to create port forward, then SSHX.", color=0x9B59B6)
             e.set_footer(text=WATERMARK)
             await inter.followup.send(embed=e, ephemeral=True)
 
