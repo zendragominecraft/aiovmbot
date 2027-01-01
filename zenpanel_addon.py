@@ -63,6 +63,34 @@ async def is_kvm(name):
 async def is_lxc(name):
     return (await run_cmd(f"lxc info {shlex.quote(str(name))}", 15))[0] == 0
 
+
+async def vm_actual_state(name):
+    if await is_kvm(name):
+        rc, out = await run_cmd(f"virsh domstate {shlex.quote(str(name))}", 10)
+        st = out.strip().lower()
+        if 'running' in st:
+            return 'running'
+        if 'shut off' in st or 'stopped' in st:
+            return 'stopped'
+        return st or 'unknown'
+    if await is_lxc(name):
+        rc, out = await run_cmd(f"lxc info {shlex.quote(str(name))} | awk '/^Status:/ {{print $2}}'", 10)
+        st = out.strip().lower()
+        if 'running' in st:
+            return 'running'
+        if 'stopped' in st:
+            return 'stopped'
+        return st or 'unknown'
+    return 'unknown'
+
+async def sync_vm_status(name):
+    st = await vm_actual_state(name)
+    if st in ('running', 'stopped'):
+        c = db()
+        c.execute("UPDATE vps SET status=? WHERE container_name=?", (st, str(name)))
+        c.commit(); c.close()
+    return st
+
 async def vm_ip(name):
     if await is_kvm(name):
         for _ in range(8):
@@ -180,8 +208,12 @@ def attach(bot):
         vm_name = str(vps.get('container_name') or '')
         owner_id = str(vps.get('user_id') or getattr(self, 'author_id', '0'))
         vps_list = [_row_to_dict(v) for v in getattr(self, 'vps_list', []) if v]
+        self.vps_list = vps_list
 
         async def refresh(inter):
+            for vv in getattr(self, 'vps_list', []):
+                if isinstance(vv, dict) and vv.get('container_name'):
+                    vv['status'] = await sync_vm_status(vv['container_name'])
             self._build()
             embed = await self.render() if hasattr(self, 'render') else build_embed(vm_name)
             try:
@@ -191,19 +223,44 @@ def attach(bot):
 
         async def cb_start(inter):
             await inter.response.defer(ephemeral=True)
+            st = await vm_actual_state(vm_name)
+            if st == 'running':
+                await sync_vm_status(vm_name)
+                await inter.followup.send("✅ VM is already running — status synced.", ephemeral=True)
+                await refresh(inter)
+                return
             rc, out = await run_cmd(f"virsh start {shlex.quote(vm_name)}" if await is_kvm(vm_name) else f"lxc start {shlex.quote(vm_name)}", 60)
-            await inter.followup.send("✅ Started" if rc == 0 else f"❌ {out[:200]}", ephemeral=True)
+            st2 = await sync_vm_status(vm_name)
+            if rc == 0 or st2 == 'running':
+                await inter.followup.send("✅ Started", ephemeral=True)
+            else:
+                await inter.followup.send(f"❌ {out[:200]}", ephemeral=True)
             await refresh(inter)
 
         async def cb_stop(inter):
             await inter.response.defer(ephemeral=True)
+            st = await vm_actual_state(vm_name)
+            if st == 'stopped':
+                await sync_vm_status(vm_name)
+                await inter.followup.send("🛑 VM is already stopped — status synced.", ephemeral=True)
+                await refresh(inter)
+                return
             rc, out = await run_cmd(f"virsh destroy {shlex.quote(vm_name)}" if await is_kvm(vm_name) else f"lxc stop {shlex.quote(vm_name)} --force", 60)
-            await inter.followup.send("🛑 Stopped" if rc == 0 else f"❌ {out[:200]}", ephemeral=True)
+            st2 = await sync_vm_status(vm_name)
+            if rc == 0 or st2 == 'stopped':
+                await inter.followup.send("🛑 Stopped", ephemeral=True)
+            else:
+                await inter.followup.send(f"❌ {out[:200]}", ephemeral=True)
             await refresh(inter)
 
         async def cb_restart(inter):
             await inter.response.defer(ephemeral=True)
-            rc, out = await run_cmd(f"virsh reboot {shlex.quote(vm_name)}" if await is_kvm(vm_name) else f"lxc restart {shlex.quote(vm_name)} --force", 60)
+            st = await vm_actual_state(vm_name)
+            if st != 'running':
+                rc, out = await run_cmd(f"virsh start {shlex.quote(vm_name)}" if await is_kvm(vm_name) else f"lxc start {shlex.quote(vm_name)}", 60)
+            else:
+                rc, out = await run_cmd(f"virsh reboot {shlex.quote(vm_name)}" if await is_kvm(vm_name) else f"lxc restart {shlex.quote(vm_name)} --force", 60)
+            await sync_vm_status(vm_name)
             await inter.followup.send("🔄 Restarted" if rc == 0 else f"❌ {out[:200]}", ephemeral=True)
             await refresh(inter)
 
