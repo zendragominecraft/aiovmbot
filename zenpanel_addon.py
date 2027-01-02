@@ -430,7 +430,7 @@ def attach(bot):
 
         async def cb_upgrade(inter):
             await inter.response.defer(ephemeral=True)
-            await inter.followup.send("Use `zenclaim` or `zendeploy` with higher specs.", ephemeral=True)
+            await inter.followup.send("Use `zendeploy` with higher specs (admin only).", ephemeral=True)
 
         async def cb_switch(inter):
             chosen = inter.data['values'][0]
