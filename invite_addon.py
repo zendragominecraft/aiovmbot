@@ -155,7 +155,7 @@ def attach(bot):
         e.set_footer(text=WATERMARK)
         await ctx.send(embed=e)
 
-    @bot.command(name="claim", aliases=["zenclaim", "claimvps"])
+    @bot.command(name="claim_disabled")
     async def claim_cmd(ctx):
         cnt = get_count(ctx.author.id)
         tier = best_tier(cnt)
